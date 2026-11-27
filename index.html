@@ -1,0 +1,451 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>WHO ARE YA?</title>
+<meta name="description" content="The daily footballer quiz. Four clues, from obscure to easy. How few do you need?">
+<meta name="theme-color" content="#FFE600">
+<!-- Link preview (WhatsApp, iMessage, Slack...). og:image must be a full web address:
+     if your Netlify address is not https://whoareya-quiz.netlify.app, change the two image lines and og:url below. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="WHO ARE YA?">
+<meta property="og:title" content="WHO ARE YA?">
+<meta property="og:description" content="The daily footballer quiz. Four clues, from obscure to easy. How few do you need?">
+<meta property="og:url" content="https://whoareya-quiz.netlify.app/">
+<meta property="og:image" content="https://whoareya-quiz.netlify.app/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://whoareya-quiz.netlify.app/og-image.png">
+<link rel="icon" type="image/png" href="favicon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="WHO ARE YA?">
+<style>:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
+</head>
+<body>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Archivo:wght@400;600;800&display=swap">
+<style>
+/* Layout: one narrow column, terrace-banner header, clue stack newest on top, result as a full card. Single committed look: matchday yellow + black. */
+:root{
+  --yellow:#FFE600; --yellow-deep:#F2D500; --ink:#0D0D0D; --paper:#FFFFFF; --muted:#5B5640;
+  --red:#D7261E; --green:#0E8A3A; --line:rgba(13,13,13,.18);
+  --display:"Anton","Impact","Arial Narrow Bold",sans-serif;
+  --body:"Archivo","Helvetica Neue",Arial,sans-serif;
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{overflow-x:hidden;overscroll-behavior:none;-webkit-text-size-adjust:100%}
+body{touch-action:pan-y;position:relative;width:100%;max-width:100%}
+.wrap{overflow-x:clip}
+body{margin:0;background:var(--yellow);color:var(--ink);font-family:var(--body);font-size:16px;line-height:1.45;
+  background-image:radial-gradient(rgba(13,13,13,.09) 1.1px,transparent 1.3px);background-size:9px 9px;}
+.wrap{max-width:560px;margin:0 auto;padding-block:12px 40px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));display:flex;flex-direction:column;gap:16px}
+button{font-family:var(--body);cursor:pointer}
+button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+
+/* header */
+.top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.icon{width:44px;height:44px;border-radius:50%;border:0;background:var(--ink);color:var(--yellow);display:grid;place-items:center;flex:none}
+.icon svg{width:22px;height:22px}
+.banner{flex:1;display:flex;justify-content:center}
+.wordmark{font-family:var(--display);font-size:clamp(30px,9vw,46px);line-height:.9;letter-spacing:.01em;background:var(--ink);color:var(--yellow);
+  padding:10px 16px 8px;transform:rotate(-2.5deg);white-space:nowrap;
+  clip-path:polygon(0 6%,4% 0,22% 4%,40% 0,61% 5%,80% 0,100% 4%,98% 50%,100% 96%,82% 100%,60% 95%,38% 100%,18% 95%,0 100%,2% 50%);
+  box-shadow:0 0 0 transparent}
+.wordmark span{display:inline-block}
+.wordmark .q{color:var(--paper)}
+.chant{overflow:hidden;background:var(--ink);color:var(--yellow);font-family:var(--display);font-size:15px;letter-spacing:.08em;padding:5px 0;margin-inline:calc(-1*max(16px,env(safe-area-inset-left,0px)));white-space:nowrap}
+.chant div{display:inline-block;animation:tick 30s linear infinite}
+@keyframes tick{to{transform:translateX(-50%)}}
+@media (prefers-reduced-motion:reduce){.chant div{animation:none}}
+.meta{display:flex;justify-content:space-between;align-items:baseline;font-weight:800;text-transform:uppercase;letter-spacing:.06em;font-size:12px}
+.meta .practice{background:var(--ink);color:var(--yellow);padding:2px 8px}
+
+/* game card */
+.card{background:var(--paper);border:3px solid var(--ink);box-shadow:6px 6px 0 var(--ink);padding:20px 18px;display:flex;flex-direction:column;gap:14px}
+.q-title{font-family:var(--display);font-size:clamp(30px,8vw,40px);line-height:1;text-transform:uppercase;margin:0}
+.q-sub{margin:0;color:var(--muted);font-size:15px}
+.field{position:relative}
+.field input{width:100%;font:600 17px/1.2 var(--body);padding:15px 44px 15px 14px;border:2px solid var(--ink);background:#fff;color:var(--ink);border-radius:0;-webkit-appearance:none}
+.field.bad input{border-color:var(--red)}
+.clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;width:32px;height:32px;font-size:20px;color:var(--muted)}
+.msg{min-height:1.3em;margin:-6px 0 0;font-weight:600;font-size:15px}
+.msg.bad{color:var(--red)}
+.btns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.btn{font-weight:800;font-size:16px;padding:14px 10px;border:2px solid var(--ink);background:#fff;color:var(--ink);text-transform:uppercase;letter-spacing:.03em}
+.btn.primary{background:var(--ink);color:var(--yellow)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn:active:not(:disabled){transform:translate(2px,2px)}
+
+.clues{list-style:none;margin:4px 0 0;padding:0;display:flex;flex-direction:column}
+.clues li{display:grid;grid-template-columns:44px 1fr;gap:10px;padding:12px 0;border-top:2px dashed var(--line);align-items:start}
+.clues li:first-child{border-top:0}
+.clues .n{font-family:var(--display);font-size:20px;line-height:1.1}
+.clues .n small{font-size:13px;color:var(--muted)}
+.clues li.new{animation:pop .35s ease-out}
+@keyframes pop{from{background:var(--yellow)}to{background:transparent}}
+.guesses{display:flex;flex-wrap:wrap;gap:6px}
+.guesses span{font-size:13px;font-weight:600;text-decoration:line-through;color:var(--muted);border:1px solid var(--line);padding:2px 8px}
+
+/* result */
+.result{text-align:center;align-items:center}
+.badge{width:150px;height:150px;border-radius:50%;background:var(--ink);display:grid;place-items:center;position:relative;margin-top:4px;
+  box-shadow:0 0 0 6px var(--yellow),0 0 0 9px var(--ink)}
+.badge .em{font-size:72px;line-height:1}
+.rank{font-family:var(--display);font-size:clamp(32px,9vw,44px);line-height:1;text-transform:uppercase;margin:6px 0 0;text-wrap:balance}
+.tag{margin:0;font-size:17px;font-weight:600}
+.player{background:var(--yellow);border:2px solid var(--ink);padding:10px 14px;width:100%}
+.player .lbl{font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase}
+.player .nm{font-family:var(--display);font-size:30px;line-height:1.1;text-transform:uppercase}
+.score{font-family:var(--display);font-size:64px;line-height:1}
+.score-l{font-weight:800;letter-spacing:.1em;font-size:13px;text-transform:uppercase;margin-top:-6px}
+.dist{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;width:100%;margin-top:6px}
+.bar{display:flex;flex-direction:column;align-items:stretch;gap:4px}
+.bar .col{height:110px;background:#F3F1E4;display:flex;align-items:flex-end;border:1px solid var(--line)}
+.bar .fill{width:100%;background:var(--ink);min-height:3px}
+.bar.me .fill{background:var(--yellow);border:2px solid var(--ink)}
+.bar .c{font-family:var(--display);font-size:20px;font-variant-numeric:tabular-nums}
+.bar .t{font-size:11px;font-weight:600;line-height:1.15;min-height:2.3em}
+.share{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:100%}
+.share .wa{background:#25D366;color:var(--ink);text-decoration:none;display:grid;place-items:center}
+.sharebox{white-space:pre-wrap;text-align:left;background:#F3F1E4;border:1px dashed var(--ink);padding:10px 12px;font-size:15px;width:100%;margin:0;user-select:all}
+.next{font-weight:600}
+.next b{font-family:var(--display);font-size:22px;font-weight:400;font-variant-numeric:tabular-nums}
+.review{width:100%;text-align:left}
+.stats{display:flex;justify-content:center;gap:22px;font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.06em}
+.stats b{display:block;font-family:var(--display);font-size:28px;font-weight:400}
+
+/* sheet */
+.sheet{position:fixed;inset:0;background:rgba(13,13,13,.6);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet .panel{background:var(--paper);border-top:4px solid var(--ink);width:100%;max-width:560px;max-height:88%;overflow:auto;
+  padding:20px max(16px,env(safe-area-inset-right,0px)) calc(24px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
+.panel h2{font-family:var(--display);font-weight:400;text-transform:uppercase;font-size:30px;margin:0 0 8px}
+.panel h3{font-size:14px;text-transform:uppercase;letter-spacing:.08em;margin:18px 0 6px}
+.ranks{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px}
+.ranks li{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;border-bottom:1px solid var(--line);padding:6px 0}
+.ranks li span:last-child{font-size:13px;color:var(--muted)}
+.prow{display:flex;gap:8px;flex-wrap:wrap}
+.prow input{flex:1;min-width:0;font:600 17px var(--body);padding:12px;border:2px solid var(--ink)}
+
+/* weekly leaderboard */
+.lb{width:100%;text-align:left;border:3px solid var(--ink);background:var(--paper)}
+.lb-h{background:var(--ink);color:var(--yellow);font-family:var(--display);font-size:24px;letter-spacing:.03em;text-transform:uppercase;padding:8px 12px;line-height:1.1}
+.lb-h small{display:block;font-family:var(--body);font-size:11px;font-weight:600;letter-spacing:.04em;color:#fff;text-transform:none}
+.lb table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+.lb th{font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);padding:6px 2px;text-align:center}
+.lb td{padding:7px 2px;border-top:1px solid var(--line);text-align:center;font-size:13px}
+.lb td.nm{text-align:left;font-weight:700;font-size:15px;max-width:0;width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-left:6px}
+.lb td.pos{font-family:var(--display);font-size:18px;width:26px}
+.lb td.tot{font-family:var(--display);font-size:22px;width:40px}
+.lb td.d{color:var(--muted);width:20px}
+.lb td.d.p4{color:var(--ink);font-weight:800}
+.lb tr.me td{background:var(--yellow)}
+.lb .empty{padding:14px 12px;margin:0;font-size:14px}
+.lb .foot2{padding:8px 12px;margin:0;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
+.join{display:flex;flex-direction:column;gap:12px}
+.join input{width:100%;font:600 17px/1.2 var(--body);padding:15px 14px;border:2px solid var(--ink);border-radius:0;background:#fff;color:var(--ink);-webkit-appearance:none}
+.linkbtn{background:none;border:0;padding:4px;color:var(--muted);text-decoration:underline;font-weight:600;font-size:14px;align-self:center}
+.foot{text-align:center;font-size:12px;color:var(--muted);font-weight:600}
+</style>
+
+<div class="wrap" id="app">
+  <header class="top">
+    <button class="icon" id="helpBtn" aria-label="How to play"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M9.2 9a3 3 0 1 1 4.3 2.7c-.9.4-1.5 1.2-1.5 2.2v.6"/><circle cx="12" cy="18.3" r=".6" fill="currentColor"/></svg></button>
+    <div class="banner"><div class="wordmark"><span>WHO ARE YA</span><span class="q">?</span></div></div>
+    <button class="icon" id="statsBtn" aria-label="Your stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round"><path d="M6 20v-6M12 20V5M18 20v-9"/></svg></button>
+  </header>
+  <div class="chant" aria-hidden="true"><div>WHO ARE YA? WHO ARE YA? WHO ARE YA? ♪ &nbsp; WHO ARE YA? WHO ARE YA? WHO ARE YA? ♪ &nbsp; WHO ARE YA? WHO ARE YA? WHO ARE YA? ♪ &nbsp; WHO ARE YA? WHO ARE YA? WHO ARE YA? ♪ &nbsp; WHO ARE YA? WHO ARE YA? WHO ARE YA? ♪ &nbsp; WHO ARE YA? WHO ARE YA? WHO ARE YA? ♪ &nbsp; WHO ARE YA? WHO ARE YA? WHO ARE YA? ♪ &nbsp; WHO ARE YA? WHO ARE YA? WHO ARE YA? ♪ &nbsp; </div></div>
+  <div class="meta"><span id="dayLabel">Loading…</span><span id="dateLabel"></span></div>
+  <main id="main"><section class="card"><p class="q-sub">Warming up…</p></section></main>
+  <p class="foot">A new footballer every day at midnight (UK time).</p>
+</div>
+
+<div class="sheet" id="help" hidden>
+  <div class="panel" role="dialog" aria-labelledby="helpT">
+    <h2 id="helpT">How to play</h2>
+    <p>Name today's footballer. You start with one obscure clue. Every wrong guess, or a tap on <b>Next clue</b>, reveals an easier one. You've got four clues in all.</p>
+    <p>Surnames are fine, and so are small typos and missing accents.</p>
+    <h3>Rankings</h3>
+    <ul class="ranks">
+      <li><span>🏆</span><b>World Cup Winner</b><span>Clue 1</span></li>
+      <li><span>⭐</span><b>Champions League Winner</b><span>Clue 2</span></li>
+      <li><span>🥇</span><b>Premier League Winner</b><span>Clue 3</span></li>
+      <li><span>🥉</span><b>League Two Winner</b><span>Clue 4</span></li>
+      <li><span>🥾</span><b>Sunday League</b><span>Didn't get it</span></li>
+    </ul>
+    <h3>Practice</h3>
+    <p style="margin:0 0 8px">Play any quiz from the archive. Practice games don't count towards your stats.</p>
+    <div class="prow"><input id="pNum" type="number" inputmode="numeric" min="1" placeholder="Quiz number"><button class="btn primary" id="pGo">Play</button><button class="btn" id="pRand">Random</button></div>
+    <div class="prow" style="margin-top:10px"><button class="btn" id="pToday" style="flex:1">Back to today's quiz</button></div>
+    <div class="prow" style="margin-top:18px"><button class="btn primary" id="helpClose" style="flex:1">Got it</button></div>
+  </div>
+</div>
+
+<div class="sheet" id="statsSheet" hidden>
+  <div class="panel" role="dialog" aria-labelledby="statsT">
+    <h2 id="statsT">Your record</h2>
+    <div id="statsBody"></div>
+    <div class="prow" style="margin-top:18px"><button class="btn primary" id="statsClose" style="flex:1">Close</button></div>
+  </div>
+</div>
+
+<script>
+(function(){
+const START = Date.UTC(2026,10,22); // Quiz #1 = 22 Nov 2026 (UK date)
+const SHARE_URL = location.origin + "/";
+const RANKS = [
+  {em:"🏆", name:"World Cup Winner", line:"First clue. Absolute world class."},
+  {em:"⭐", name:"Champions League Winner", line:"Two clues. Elite stuff."},
+  {em:"🥇", name:"Premier League Winner", line:"Three clues. Solid season."},
+  {em:"🥉", name:"League Two Winner", line:"Got there on the last clue. Promotion is promotion."},
+  {em:"🥾", name:"Sunday League", line:"Stick to Sunday League."}
+];
+let PLAYERS = [], ORDER = [], state = null, practice = false, cur = 0;
+
+const $ = s => document.querySelector(s);
+const store = {
+  get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+};
+
+function ukParts(d=new Date()){
+  const f=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
+  const o={};f.formatToParts(d).forEach(p=>o[p.type]=p.value);return o;
+}
+function todayNum(){const p=ukParts();return Math.floor((Date.UTC(+p.year,+p.month-1,+p.day)-START)/864e5)+1}
+function dateFor(n){return new Date(START+(n-1)*864e5)}
+
+// deterministic shuffle so the order mixes leagues and eras
+function seeded(seed){return()=>{seed|=0;seed=seed+0x6D2B79F5|0;let t=Math.imul(seed^seed>>>15,1|seed);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+function playerFor(n){const i=((n-1)%PLAYERS.length+PLAYERS.length)%PLAYERS.length;return PLAYERS[ORDER[i]]}
+
+// ---------- answer matching ----------
+function norm(s){return s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase()
+  .replace(/ø/g,'o').replace(/æ/g,'ae').replace(/ß/g,'ss').replace(/đ/g,'d').replace(/ł/g,'l')
+  .replace(/[’'`.]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+// sound-alike spelling: forgive doubled letters, ph/f, ck/k, z/s, y/i, silent h, c/k, ou/u etc.
+function phon(s){return s.replace(/ph/g,'f').replace(/ck/g,'k').replace(/q/g,'k').replace(/x/g,'ks')
+  .replace(/c(?=[eiy])/g,'s').replace(/c/g,'k').replace(/z/g,'s').replace(/y/g,'i').replace(/w/g,'v')
+  .replace(/([^aeiou ])h/g,'$1').replace(/^h/,'').replace(/ h/g,' ')
+  .replace(/ou/g,'u').replace(/ee/g,'i').replace(/ie/g,'i')
+  .replace(/(.)\1+/g,'$1')}
+function lev(a,b){if(a===b)return 0;const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,j)=>j);
+  for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+let SURNAME_COUNT = {}, CANDS = new Map();
+function candidates(p){
+  if(CANDS.has(p)) return CANDS.get(p);
+  const full=norm(p.name), toks=full.split(' '), c=new Set([full]);
+  (p.aka||[]).forEach(a=>c.add(norm(a)));
+  if(toks.length>1){
+    const rest=toks.slice(1).join(' '), last=toks[toks.length-1];
+    [rest,last].forEach(s=>{ if(s.replace(/ /g,'').length>=4 && (SURNAME_COUNT[s]||0)<2) c.add(s) });
+    c.add(toks[0]+' '+last);
+  }
+  const out=[...c].map(x=>({raw:x.replace(/ /g,''),ph:phon(x).replace(/ /g,'')}));
+  CANDS.set(p,out); return out;
+}
+// 0 = exact, else fraction of letters wrong (lower is better)
+function score(g,p){
+  const gr=g.replace(/ /g,''), gp=phon(g).replace(/ /g,'');
+  let best=9;
+  for(const c of candidates(p)){
+    if(gr===c.raw||gp===c.ph) return 0;
+    best=Math.min(best, Math.min(lev(gr,c.raw),lev(gp,c.ph))/Math.max(c.raw.length,4));
+  }
+  return best;
+}
+function isCorrect(guess,p){
+  const g=norm(guess); if(g.replace(/ /g,'').length<3) return false;
+  const mine=score(g,p);
+  if(mine===0) return true;
+  if(mine>0.34) return false;
+  // never accept a guess that is as close (or closer) to another player in the list
+  for(const o of PLAYERS){ if(o!==p && score(g,o)<=mine) return false; }
+  return true;
+}
+
+// ---------- state ----------
+function key(n){return 'way-game-'+n}
+function load(n){
+  return (!practice && store.get(key(n),null)) || {n, shown:1, guesses:[], status:'playing', solvedOn:0};
+}
+function save(){ if(!practice) store.set(key(state.n),state) }
+function record(){
+  if(practice) return;
+  const h=store.get('way-history',{}); if(h[state.n]!==undefined) return;
+  h[state.n]= state.status==='won' ? state.solvedOn : 5; store.set('way-history',h);
+}
+
+
+// ---------- weekly leaderboard (only where /api/leaderboard exists, i.e. the Netlify site) ----------
+let LB=false;
+const DAYS=['M','T','W','T','F','S','S'];
+function myId(){let id=store.get('way-id',null);if(!id){id=(crypto.randomUUID?crypto.randomUUID():String(Date.now())+Math.random().toString(16).slice(2)).replace(/[^a-z0-9-]/gi,'');store.set('way-id',id)}return id}
+function myName(){return store.get('way-name','')}
+function pointsFor(st){return st.status==='won'?5-st.solvedOn:0}
+async function lbFetch(opts){
+  const r=await fetch('/api/leaderboard'+(opts?'':'?me='+encodeURIComponent(myId())),opts?{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(opts)}:{cache:'no-store'});
+  if(!r.ok) throw new Error(r.status); return r.json();
+}
+function lbHTML(d){
+  if(!d) return '<div class="lb"><div class="lb-h">This week</div><p class="empty">Loading the table…</p></div>';
+  const rows=d.rows.map((r,i)=>`<tr class="${r.me?'me':''}"><td class="pos">${i+1}</td><td class="nm">${esc(r.name)}</td>${r.days.map((v,j)=>`<td class="d ${v===4?'p4':''}">${v===null?(d.quizzes[j]>d.todayQuiz?'':'·'):v}</td>`).join('')}<td class="tot">${r.total}</td></tr>`).join('');
+  return `<div class="lb"><div class="lb-h">This week <small>Mon–Sun · resets midnight Sunday (UK)</small></div>
+  ${d.rows.length?`<table><thead><tr><th></th><th style="text-align:left;padding-left:6px">Player</th>${DAYS.map(x=>`<th>${x}</th>`).join('')}<th>Pts</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="empty">Nobody on the table yet this week. Be first.</p>'}
+  <p class="foot2">Clue 1 = 4 pts · Clue 2 = 3 · Clue 3 = 2 · Clue 4 = 1 · Missed or didn't play = 0</p></div>`;
+}
+async function lbShow(el){ if(!LB||!el) return; el.innerHTML=lbHTML(null); try{ el.innerHTML=lbHTML(await lbFetch()) }catch(e){ el.innerHTML='<div class="lb"><div class="lb-h">This week</div><p class="empty">Couldn\'t load the table. Try again in a minute.</p></div>' } }
+async function lbSubmit(st){
+  if(!LB||practice||!myName()||st.status==='playing'||st.n!==todayNum()) return null;
+  if(store.get('way-sent-'+st.n,false)) return null;
+  try{ const d=await lbFetch({id:myId(),name:myName(),n:st.n,points:pointsFor(st)}); store.set('way-sent-'+st.n,true);
+    return d; }catch(e){ return null }
+}
+function joinCard(then){
+  $('#dayLabel').textContent='Weekly table'; $('#dateLabel').textContent='';
+  $('#main').innerHTML=`<section class="card join">
+    <h1 class="q-title">Join the weekly table</h1>
+    <p class="q-sub">Pick a name your mates will recognise. You only do this once, and every result counts towards this week's points.</p>
+    <form id="jf" autocomplete="off"><input id="jn" maxlength="16" placeholder="Your name, e.g. Big Dunc" aria-label="Your name" autocapitalize="words" enterkeyhint="go"></form>
+    <button class="btn primary" id="jgo">Join and play</button>
+    <button class="linkbtn" id="jskip">Play without joining</button>
+  </section>`;
+  const go=()=>{const v=$('#jn').value.replace(/[<>]/g,'').trim().slice(0,16); if(!v){$('#jn').focus();return} store.set('way-name',v); then()};
+  $('#jf').addEventListener('submit',e=>{e.preventDefault();go()}); $('#jgo').onclick=go;
+  $('#jskip').onclick=()=>{store.set('way-skipjoin',true);then()};
+}
+
+// ---------- render ----------
+function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+function render(flashNew){
+  const p=playerFor(state.n);
+  $('#dayLabel').innerHTML = practice ? `<span class="practice">Practice · Quiz #${state.n}</span>` : `Quiz #${state.n}`;
+  $('#dateLabel').textContent = dateFor(state.n).toLocaleDateString('en-GB',{weekday:'short',day:'numeric',month:'short',timeZone:'UTC'});
+  if(state.status!=='playing'){ renderResult(p); return; }
+  const items=[]; for(let i=state.shown;i>=1;i--) items.push(`<li class="${flashNew&&i===state.shown&&i>1?'new':''}"><span class="n">${i}<small>/4</small></span><span>${esc(p.clues[i-1])}</span></li>`);
+  $('#main').innerHTML = `
+  <section class="card">
+    <h1 class="q-title">Who are ya?</h1>
+    <p class="q-sub">Name the footballer in as few clues as possible.</p>
+    <form id="f" autocomplete="off">
+      <div class="field" id="fieldWrap"><input id="guess" type="text" placeholder="Type a player's name" aria-label="Your answer" autocapitalize="words" spellcheck="false" enterkeyhint="go"><button type="button" class="clear" id="clr" aria-label="Clear" hidden>⊗</button></div>
+    </form>
+    <p class="msg" id="msg"></p>
+    <div class="btns">
+      <button class="btn" id="hint">${state.shown<4?'Next clue':'Give up'}</button>
+      <button class="btn primary" id="ans" disabled>Answer</button>
+    </div>
+    ${state.guesses.length?`<div class="guesses" aria-label="Wrong guesses">${state.guesses.map(g=>`<span>${esc(g)}</span>`).join('')}</div>`:''}
+    <ol class="clues" reversed>${items.join('')}</ol>
+  </section>`;
+  const inp=$('#guess'), ans=$('#ans'), clr=$('#clr');
+  inp.addEventListener('input',()=>{ans.disabled=!inp.value.trim();clr.hidden=!inp.value;$('#fieldWrap').classList.remove('bad');$('#msg').textContent='';$('#msg').className='msg'});
+  clr.onclick=()=>{inp.value='';inp.dispatchEvent(new Event('input'));inp.focus()};
+  $('#f').addEventListener('submit',e=>{e.preventDefault();submit()});
+  ans.onclick=submit;
+  $('#hint').onclick=()=>advance(null);
+}
+function submit(){
+  const inp=$('#guess'); const g=inp.value.trim(); if(!g) return;
+  const p=playerFor(state.n);
+  if(isCorrect(g,p)){ state.status='won'; state.solvedOn=state.shown; save(); record(); render(); return; }
+  state.guesses.push(g);
+  advance(g);
+}
+function advance(wrong){
+  if(state.shown>=4){ state.status='lost'; save(); record(); render(); return; }
+  state.shown++; save(); render(true);
+  if(wrong){ $('#fieldWrap').classList.add('bad'); $('#guess').value=wrong; $('#clr').hidden=false; const m=$('#msg'); m.textContent='Bad luck, try again. Here\'s another clue.'; m.className='msg bad'; }
+}
+function shareText(){
+  const won=state.status==='won', k=won?state.solvedOn:0, r=RANKS[won?k-1:4];
+  const sq=[1,2,3,4].map(i=> won ? (i<k?'🟥':i===k?'🟩':'⬜') : '🟥').join('');
+  return `WHO ARE YA? #${state.n} ${r.em}\n${r.name}\n${won?`Got it on clue ${k} of 4`:'Didn\'t get it. Stick to Sunday League!'}\n${sq}${SHARE_URL?'\n'+SHARE_URL:''}`;
+}
+function distHTML(highlight){
+  const h=store.get('way-history',{}), cnt=[0,0,0,0,0]; Object.values(h).forEach(v=>cnt[v-1]++);
+  const max=Math.max(1,...cnt);
+  return `<div class="dist">${RANKS.map((r,i)=>`<div class="bar ${highlight===i?'me':''}"><div class="col"><div class="fill" style="height:${cnt[i]/max*100}%"></div></div><span class="c">${cnt[i]}</span><span class="t">${r.em} ${r.name.replace(' Winner','')}</span></div>`).join('')}</div>`;
+}
+function statsHTML(){
+  const h=store.get('way-history',{}), days=Object.keys(h).map(Number).sort((a,b)=>a-b);
+  const played=days.length, won=days.filter(d=>h[d]<5).length;
+  let streak=0; for(let d=todayNum(); h[d]!==undefined && h[d]<5; d--) streak++;
+  if(h[todayNum()]===undefined){ for(let d=todayNum()-1; h[d]!==undefined && h[d]<5; d--) streak++; }
+  return `<div class="stats"><div><b>${played}</b>Played</div><div><b>${played?Math.round(won/played*100):0}%</b>Got it</div><div><b>${streak}</b>Streak</div></div>`;
+}
+function renderResult(p){
+  const won=state.status==='won', k=won?state.solvedOn:0, ri=won?k-1:4, r=RANKS[ri];
+  const txt=shareText();
+  $('#main').innerHTML = `
+  <section class="card result">
+    <div class="badge"><span class="em" aria-hidden="true">${r.em}</span></div>
+    <h1 class="rank">${r.name}</h1>
+    <p class="tag">${r.line}</p>
+    <div class="player"><div class="lbl">${won?'You got it':'It was'}</div><div class="nm">${esc(p.name)}</div></div>
+    <div><div class="score">${won?k:'X'}/4</div><div class="score-l">Clues used</div></div>
+    ${practice||!LB?'':`<div id="lbSlot" style="width:100%"></div>${myName()?'':'<button class="btn" id="lbJoin" style="width:100%">Join the weekly table</button>'}`}
+    ${practice?'':statsHTML()}
+    ${practice?'':distHTML(ri)}
+    <pre class="sharebox" id="shareBox">${esc(txt)}</pre>
+    <div class="share">
+      <a class="btn wa" id="wa" href="https://wa.me/?text=${encodeURIComponent(txt)}" target="_blank" rel="noopener">WhatsApp</a>
+      <button class="btn primary" id="copy">Copy result</button>
+    </div>
+    ${practice?`<button class="btn" id="backToday" style="width:100%">Back to today's quiz</button>`:`<p class="next">Next player in <b id="cd">--:--:--</b></p>`}
+    <ol class="clues review" reversed>${[4,3,2,1].map(i=>`<li><span class="n">${i}<small>/4</small></span><span>${esc(p.clues[i-1])}</span></li>`).join('')}</ol>
+  </section>`;
+  $('#copy').onclick=async()=>{const b=$('#copy');try{await navigator.clipboard.writeText(txt);b.textContent='Copied'}catch(e){const r=document.createRange();r.selectNodeContents($('#shareBox'));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Text selected'}setTimeout(()=>b.textContent='Copy result',2000)};
+  const bt=$('#backToday'); if(bt) bt.onclick=()=>start(false);
+  const jb=$('#lbJoin'); if(jb) jb.onclick=()=>joinCard(()=>start(false));
+  if(!practice&&LB){ lbSubmit(state).then(d=>{ const el=$('#lbSlot'); if(!el) return; d?(el.innerHTML=lbHTML(d)):lbShow(el) }) }
+  tick();
+}
+function tick(){
+  const el=$('#cd'); if(!el) return;
+  const p=ukParts(); const left=86400-((+p.hour)*3600+(+p.minute)*60+(+p.second));
+  const h=Math.floor(left/3600),m=Math.floor(left%3600/60),s=left%60;
+  el.textContent=[h,m,s].map(x=>String(x).padStart(2,'0')).join(':');
+}
+setInterval(()=>{ tick(); if(!practice && state && todayNum()!==cur){ start(false) } },1000);
+
+function start(isPractice,n){
+  practice=!!isPractice; cur=todayNum();
+  state=load(practice?n:cur); render();
+  window.scrollTo(0,0);
+}
+
+// sheets
+function openSheet(id){$(id).hidden=false}
+function closeSheet(id){$(id).hidden=true}
+$('#helpBtn').onclick=()=>{$('#pNum').max=PLAYERS.length;$('#pNum').placeholder=`Quiz number (1–${PLAYERS.length})`;openSheet('#help')};
+$('#helpClose').onclick=()=>closeSheet('#help');
+$('#statsBtn').onclick=()=>{$('#statsBody').innerHTML=statsHTML()+distHTML(-1)+(LB?'<div id="lbSheet" style="margin-top:16px"></div>'+(myName()?`<p style="font-size:13px;margin:8px 0 0">Playing as <b>${esc(myName())}</b>. <button class="linkbtn" id="rename" style="display:inline">Change name</button></p>`:'<button class="btn" id="sJoin" style="width:100%;margin-top:10px">Join the weekly table</button>'):'');openSheet('#statsSheet');
+  lbShow($('#lbSheet'));
+  const rn=$('#rename'); if(rn) rn.onclick=()=>{closeSheet('#statsSheet');store.set('way-sent-'+todayNum(),false);joinCard(()=>start(false))};
+  const sj=$('#sJoin'); if(sj) sj.onclick=()=>{closeSheet('#statsSheet');joinCard(()=>start(false))};
+};
+$('#statsClose').onclick=()=>closeSheet('#statsSheet');
+document.querySelectorAll('.sheet').forEach(s=>s.addEventListener('click',e=>{if(e.target===s)s.hidden=true}));
+$('#pGo').onclick=()=>{const n=parseInt($('#pNum').value,10);if(n>=1){closeSheet('#help');start(true,n)}};
+$('#pRand').onclick=()=>{closeSheet('#help');start(true,1+Math.floor(Math.random()*PLAYERS.length))};
+$('#pToday').onclick=()=>{closeSheet('#help');start(false)};
+
+fetch('players.json').then(r=>r.json()).then(d=>{
+  PLAYERS=d;
+  PLAYERS.forEach(p=>{const t=norm(p.name).split(' ');if(t.length>1){const rest=t.slice(1).join(' '),last=t[t.length-1];SURNAME_COUNT[rest]=(SURNAME_COUNT[rest]||0)+1;if(last!==rest)SURNAME_COUNT[last]=(SURNAME_COUNT[last]||0)+1}});
+  // players.json is already in schedule order: entry 1 = quiz #1 (22 Nov 2026)
+  ORDER=PLAYERS.map((_,i)=>i);
+  const probe=location.protocol.startsWith('http')?Promise.race([fetch('/api/leaderboard',{cache:'no-store'}).then(r=>r.ok&&(r.headers.get('content-type')||'').includes('json')),new Promise(r=>setTimeout(()=>r(false),4000))]).catch(()=>false):Promise.resolve(false);
+  probe.then(ok=>{ LB=!!ok;
+    if(LB && !myName() && !store.get('way-skipjoin',false)) joinCard(()=>start(false)); else start(false);
+  });
+}).catch(()=>{$('#main').innerHTML='<section class="card"><p>Couldn\'t load today\'s player. Pull down to refresh.</p></section>'});
+})();
+</script>
+
+</body>
+</html>
