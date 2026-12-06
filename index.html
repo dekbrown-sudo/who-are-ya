@@ -156,6 +156,10 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .rule{background:var(--ink);color:var(--yellow);padding:12px 14px;font-weight:600;font-size:15px;line-height:1.35;border-left:8px solid var(--red)}
 .rule b{font-family:var(--display);font-weight:400;font-size:20px;letter-spacing:.03em;display:block;text-transform:uppercase;color:var(--paper)}
 .badge.caught{box-shadow:0 0 0 6px var(--red),0 0 0 9px var(--ink)}
+.photo{margin:0;width:100%;border:3px solid var(--ink);background:var(--ink)}
+.photo img{display:block;width:100%;height:min(68vw,320px);object-fit:cover;object-position:50% 20%;background:#222}
+.photo figcaption{background:var(--paper);color:var(--muted);font-size:11px;line-height:1.3;padding:5px 8px;text-align:left;border-top:2px solid var(--ink)}
+.photo figcaption a{color:inherit}
 .foot{text-align:center;font-size:12px;color:var(--muted);font-weight:600}
 </style>
 
@@ -253,26 +257,41 @@ function candidates(p){
     [rest,last].forEach(s=>{ if(s.replace(/ /g,'').length>=4 && (SURNAME_COUNT[s]||0)<2) c.add(s) });
     c.add(toks[0]+' '+last);
   }
+  // either order: "Heung-min Son", "Henry Thierry"
+  if(toks.length>1){ c.add(toks.slice(1).join(' ')+' '+toks[0]); c.add(toks[toks.length-1]+' '+toks.slice(0,-1).join(' ')); }
   const out=[...c].map(x=>({raw:x.replace(/ /g,''),ph:phon(x).replace(/ /g,'')}));
   CANDS.set(p,out); return out;
 }
-// 0 = exact, else fraction of letters wrong (lower is better)
+// letters allowed wrong for a name of this length: 1 up to 4 letters, 2 up to 8, then about a quarter
+function allow(len){ return len<=4?1:len<=8?2:Math.round(len*.27) }
+// 0 = exact, otherwise letters wrong as a share of the allowance (<=OK means close enough)
+const OK=1.2;
 function score(g,p){
   const gr=g.replace(/ /g,''), gp=phon(g).replace(/ /g,'');
   let best=9;
   for(const c of candidates(p)){
     if(gr===c.raw||gp===c.ph) return 0;
-    best=Math.min(best, Math.min(lev(gr,c.raw),lev(gp,c.ph))/Math.max(c.raw.length,4));
+    const raw=lev(gr,c.raw), d=Math.min(raw,lev(gp,c.ph))+raw*.1; // sound-alike counts, true spelling breaks ties
+    best=Math.min(best, d/allow(Math.max(Math.min(gr.length,c.raw.length),3)));
   }
   return best;
 }
+// also try every run of words inside the guess, so "Sun Heung Ming Tottenham" still finds Son
+function spans(g){ const t=g.split(' '), out=[]; for(let i=0;i<t.length;i++) for(let j=i+1;j<=t.length;j++){ const s=t.slice(i,j).join(' '); if(s!==g && s.replace(/ /g,'').length>=3) out.push(s) } return out }
+function best(g,p){ let m=score(g,p); for(const s of spans(g)) m=Math.min(m,score(s,p)); return m }
 function isCorrect(guess,p){
   const g=norm(guess); if(g.replace(/ /g,'').length<3) return false;
-  const mine=score(g,p);
-  if(mine===0) return true;
-  if(mine>0.34) return false;
-  // never accept a guess that is as close (or closer) to another player in the list
-  for(const o of PLAYERS){ if(o!==p && score(g,o)<=mine) return false; }
+  const full=score(g,p);
+  if(full===0) return true;
+  const mine=Math.min(full,best(g,p));
+  if(mine>OK) return false;
+  // never accept a guess that fits another player in the list as well or better
+  for(const o of PLAYERS){
+    if(o===p) continue;
+    const of=score(g,o);
+    if(of<=OK && of<=full) return false;   // the whole guess names someone else
+    if(best(g,o)<mine) return false;      // part of the guess fits someone else better
+  }
   return true;
 }
 
@@ -423,6 +442,7 @@ function renderResult(p){
     <h1 class="rank">${r.name}</h1>
     <p class="tag">${r.line}</p>
     <div class="player"><div class="lbl">${won?'You got it':'It was'}</div><div class="nm">${esc(p.name)}</div></div>
+    <figure class="photo" id="photo" hidden><img alt="${esc(p.name)}" referrerpolicy="no-referrer"><figcaption></figcaption></figure>
     <div><div class="score">${won?k:'X'}/4</div><div class="score-l">Clues used</div></div>
     ${practice||!LB?'':`<div id="lbSlot" style="width:100%"></div>${myName()?'':'<button class="btn" id="lbJoin" style="width:100%">Join the weekly table</button>'}`}
     ${practice?'':statsHTML()}
@@ -438,8 +458,39 @@ function renderResult(p){
   $('#copy').onclick=async()=>{const b=$('#copy');try{await navigator.clipboard.writeText(txt);b.textContent='Copied'}catch(e){const r=document.createRange();r.selectNodeContents($('#shareBox'));const s=getSelection();s.removeAllRanges();s.addRange(r);b.textContent='Text selected'}setTimeout(()=>b.textContent='Copy result',2000)};
   const bt=$('#backToday'); if(bt) bt.onclick=()=>start(false);
   const jb=$('#lbJoin'); if(jb) jb.onclick=()=>joinCard(()=>start(false));
+  showPhoto(p);
   if(!practice&&LB){ lbSubmit(state).then(d=>{ const el=$('#lbSlot'); if(!el) return; d?(el.innerHTML=lbHTML(d)):lbShow(el) }) }
   tick();
+}
+// ---------- player photo, from Wikipedia / Wikimedia Commons (free licences only) ----------
+// Wikipedia page titles where the plain name is ambiguous
+const WIKI={"Luis García":"Luis García (footballer, born 1978)","David James":"David James (footballer, born 1970)","Moussa Dembélé":"Moussa Dembélé (French footballer)",
+  "Alan Smith":"Alan Smith (footballer, born 1980)","Danny Murphy":"Danny Murphy (footballer, born 1977)","Andy King":"Andy King (footballer, born 1988)",
+  "Pablo Hernández":"Pablo Hernández (footballer, born 1985)","Juninho":"Juninho Paulista","Raúl":"Raúl González","Scott Brown":"Scott Brown (footballer, born June 1985)",
+  "Kevin Phillips":"Kevin Phillips (English footballer)","Xavi":"Xavi (footballer, born 1980)","Luis Suárez":"Luis Suárez (Uruguayan footballer)"};
+const WAPI='https://en.wikipedia.org/w/api.php?format=json&formatversion=2&origin=*&action=query&';
+async function photoFor(p){
+  const title=(p.wiki||WIKI[p.name]||p.name), ck='way-photo-'+title, c=store.get(ck,null);
+  if(c) return c.src?c:null;
+  const a=await fetch(WAPI+'redirects=1&prop=pageimages&piprop=name&titles='+encodeURIComponent(title)).then(r=>r.json());
+  const file=a.query&&a.query.pages&&a.query.pages[0]&&a.query.pages[0].pageimage;   // pageimages only returns freely licensed images
+  let out={};
+  if(file){
+    const b=await fetch(WAPI+'prop=imageinfo&iiprop=url|extmetadata&iiextmetadatafilter=Artist|LicenseShortName&iiurlwidth=600&titles='+encodeURIComponent('File:'+file)).then(r=>r.json());
+    const ii=b.query.pages[0].imageinfo&&b.query.pages[0].imageinfo[0];
+    if(ii){ const em=ii.extmetadata||{}, by=(em.Artist&&em.Artist.value||'').replace(/<[^>]+>/g,'').replace(/\s+/g,' ').trim();
+      out={src:ii.thumburl||ii.url, page:ii.descriptionurl, by:by.length>60?by.slice(0,57)+'…':by, lic:em.LicenseShortName&&em.LicenseShortName.value||''}; }
+  }
+  store.set(ck,out); return out.src?out:null;
+}
+function showPhoto(p){
+  photoFor(p).then(ph=>{
+    const fig=$('#photo'); if(!ph||!fig) return;
+    const img=fig.querySelector('img');
+    img.onload=()=>{ fig.hidden=false };
+    img.src=ph.src;
+    fig.querySelector('figcaption').innerHTML=`Photo: ${esc(ph.by||'Wikimedia Commons')}${ph.lic?' · '+esc(ph.lic):''} · <a href="${esc(ph.page)}" target="_blank" rel="noopener">Wikimedia Commons</a>`;
+  }).catch(()=>{});
 }
 function tick(){
   const el=$('#cd'); if(!el) return;
