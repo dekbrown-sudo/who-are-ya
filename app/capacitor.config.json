@@ -1,0 +1,13 @@
+{
+  "appId": "com.dekbrown.whoareya",
+  "appName": "WHO ARE YA?",
+  "webDir": "www",
+  "server": {
+    "url": "https://whoareya-quiz.netlify.app/?source=app",
+    "errorPath": "offline.html",
+    "allowNavigation": ["whoareya-quiz.netlify.app"]
+  },
+  "backgroundColor": "#FFE600",
+  "ios": { "contentInset": "never", "backgroundColor": "#FFE600" },
+  "android": { "backgroundColor": "#FFE600" }
+}
