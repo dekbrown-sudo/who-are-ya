@@ -1,8 +1,8 @@
 // WHO ARE YA? service worker: makes the quiz installable and lets it open with no signal.
 // Quiz page and players.json are network-first, so a new day's quiz always shows when online.
 // The leaderboard (/api/) is never cached.
-const CACHE = 'way-v1';
-const CORE = ['/', '/index.html', '/players.json', '/manifest.webmanifest', '/pwa.js',
+const CACHE = 'way-v2';
+const CORE = ['/', '/index.html', '/players.json', '/manifest.webmanifest', '/pwa.js', '/namefilter.js',
   '/favicon.png', '/apple-touch-icon.png', '/icons/icon-192.png', '/icons/icon-512.png'];
 
 self.addEventListener('install', e => {

@@ -149,6 +149,13 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .lb td.d.p4{color:var(--ink);font-weight:800}
 .lb tr.me td{background:var(--yellow)}
 .lb .empty{padding:14px 12px;margin:0;font-size:14px}
+.lb td.nm button{all:unset;cursor:pointer;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lb tr.hid td.nm{color:var(--muted);font-style:italic;font-weight:600}
+.lb tr.acts td{background:#F2EFE2;padding:8px 6px;text-align:left}
+.lb tr.acts button{font:700 13px var(--body);border:2px solid var(--ink);background:var(--paper);color:var(--ink);padding:6px 10px;margin-right:6px;cursor:pointer}
+.lb tr.acts button.rep{background:var(--ink);color:var(--yellow)}
+.lb tr.acts span{font-size:12px;color:var(--muted)}
+.namerr{color:var(--red);font-weight:700;font-size:14px;margin:8px 0 0}
 .lb .foot2{padding:8px 12px;margin:0;font-size:12px;color:var(--muted);border-top:1px solid var(--line)}
 .join{display:flex;flex-direction:column;gap:12px}
 .join input{width:100%;font:600 17px/1.2 var(--body);padding:15px 14px;border:2px solid var(--ink);border-radius:0;background:#fff;color:var(--ink);-webkit-appearance:none}
@@ -205,6 +212,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
   </div>
 </div>
 
+<script src="namefilter.js"></script>
 <script>
 (function(){
 const START = Date.UTC(2026,10,22); // Quiz #1 = 22 Nov 2026 (UK date)
@@ -322,17 +330,32 @@ async function lbFetch(opts){
 }
 function lbHTML(d){
   if(!d) return '<div class="lb"><div class="lb-h">This week</div><p class="empty">Loading the table…</p></div>';
-  const rows=d.rows.map((r,i)=>`<tr class="${r.me?'me':''}"><td class="pos">${i+1}</td><td class="nm">${esc(r.name)}</td>${r.days.map((v,j)=>`<td class="d ${v===4?'p4':''}">${v===null?(d.quizzes[j]>d.todayQuiz?'':'·'):v}</td>`).join('')}<td class="tot">${r.total}</td></tr>`).join('');
+  LBDATA=d; const blocked=store.get('way-blocked',[]);
+  const rows=d.rows.filter(r=>r.me||!blocked.includes(r.rid)).map((r,i)=>`<tr class="${r.me?'me':''} ${r.hidden?'hid':''}" data-rid="${r.rid||''}"><td class="pos">${i+1}</td><td class="nm">${r.me||!r.rid?esc(r.name):`<button type="button" data-lbname="${r.rid}" aria-label="Report or block ${esc(r.name)}">${esc(r.name)}</button>`}</td>${r.days.map((v,j)=>`<td class="d ${v===4?'p4':''}">${v===null?(d.quizzes[j]>d.todayQuiz?'':'·'):v}</td>`).join('')}<td class="tot">${r.total}</td></tr>`).join('');
   return `<div class="lb"><div class="lb-h">This week <small>Mon–Sun · resets midnight Sunday (UK)</small></div>
   ${d.rows.length?`<table><thead><tr><th></th><th style="text-align:left;padding-left:6px">Player</th>${DAYS.map(x=>`<th>${x}</th>`).join('')}<th>Pts</th></tr></thead><tbody>${rows}</tbody></table>`:'<p class="empty">Nobody on the table yet this week. Be first.</p>'}
-  <p class="foot2">Clue 1 = 4 pts · Clue 2 = 3 · Clue 3 = 2 · Clue 4 = 1 · Missed or didn't play = 0</p></div>`;
+  <p class="foot2">Tap a name to report or block it.<br>Clue 1 = 4 pts · Clue 2 = 3 · Clue 3 = 2 · Clue 4 = 1 · Missed or didn't play = 0</p></div>`;
 }
+let LBDATA=null;
+document.addEventListener('click',async e=>{
+  const nb=e.target.closest('[data-lbname]'), act=e.target.closest('[data-lbact]');
+  if(nb){ const tr=nb.closest('tr'), open=tr.nextElementSibling&&tr.nextElementSibling.classList.contains('acts');
+    tr.closest('tbody').querySelectorAll('tr.acts').forEach(x=>x.remove()); if(open) return;
+    const row=document.createElement('tr'); row.className='acts';
+    row.innerHTML=`<td colspan="10"><button type="button" class="rep" data-lbact="report" data-rid="${nb.dataset.lbname}">Report name</button><button type="button" data-lbact="block" data-rid="${nb.dataset.lbname}">Block</button><span>Report hides it for everyone.</span></td>`;
+    tr.after(row); return; }
+  if(act){ const r=act.dataset.rid, box=act.closest('.lb'), host=box&&box.parentElement;
+    if(act.dataset.lbact==='block'){ const b=store.get('way-blocked',[]); if(!b.includes(r)) b.push(r); store.set('way-blocked',b); if(host&&LBDATA) host.innerHTML=lbHTML(LBDATA); return; }
+    act.disabled=true; act.textContent='Reporting…';
+    try{ const d=await lbFetch({id:myId(),report:r}); if(host) host.innerHTML=lbHTML(d)+'<p class="namerr" style="color:var(--ink)">Thanks. That name is now hidden.</p>'; }
+    catch(err){ act.disabled=false; act.textContent='Try again'; } }
+});
 async function lbShow(el){ if(!LB||!el) return; el.innerHTML=lbHTML(null); try{ el.innerHTML=lbHTML(await lbFetch()) }catch(e){ el.innerHTML='<div class="lb"><div class="lb-h">This week</div><p class="empty">Couldn\'t load the table. Try again in a minute.</p></div>' } }
 const lbSending={};
 async function lbSubmit(st){
   if(!LB||practice||!myName()||st.status==='playing'||st.n!==todayNum()) return null;
   if(store.get('way-sent-'+st.n,false)) return null;
-  if(!lbSending[st.n]) lbSending[st.n]=lbFetch({id:myId(),name:myName(),n:st.n,points:pointsFor(st)}).then(d=>{store.set('way-sent-'+st.n,true);return d}).catch(()=>{delete lbSending[st.n];return null});
+  if(!lbSending[st.n]) lbSending[st.n]=lbFetch({id:myId(),name:myName(),n:st.n,points:pointsFor(st)}).then(d=>{store.set('way-sent-'+st.n,true);return d}).catch(e=>{delete lbSending[st.n]; if(String(e.message)==='422') store.set('way-name',''); return null});
   return lbSending[st.n];
 }
 function joinCard(then){
@@ -344,7 +367,9 @@ function joinCard(then){
     <button class="btn primary" id="jgo">Join and play</button>
     <button class="linkbtn" id="jskip">Play without joining</button>
   </section>`;
-  const go=()=>{const v=$('#jn').value.replace(/[<>]/g,'').trim().slice(0,16); if(!v){$('#jn').focus();return} store.set('way-name',v); then()};
+  const go=()=>{const v=$('#jn').value.replace(/[<>]/g,'').trim().slice(0,16); if(!v){$('#jn').focus();return}
+    if(window.wayIsRude&&wayIsRude(v)){ let m=$('#jerr'); if(!m){m=document.createElement('p');m.id='jerr';m.className='namerr';$('#jf').after(m)} m.textContent='Keep it clean. Pick a different name.'; $('#jn').focus(); return }
+    store.set('way-name',v); then()};
   $('#jf').addEventListener('submit',e=>{e.preventDefault();go()}); $('#jgo').onclick=go;
   $('#jskip').onclick=()=>{store.set('way-skipjoin',true);then()};
 }
