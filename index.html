@@ -79,6 +79,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
 .clear{position:absolute;right:8px;top:50%;transform:translateY(-50%);border:0;background:none;width:32px;height:32px;font-size:20px;color:var(--muted)}
 .msg{min-height:1.3em;margin:-6px 0 0;font-weight:600;font-size:15px}
 .msg.bad{color:var(--red)}
+.msg.note{color:var(--ink);font-size:14px}
 .btns{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .btn{font-weight:800;font-size:16px;padding:14px 10px;border:2px solid var(--ink);background:#fff;color:var(--ink);text-transform:uppercase;letter-spacing:.03em}
 .btn.primary{background:var(--ink);color:var(--yellow)}
@@ -180,7 +181,7 @@ button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(-
     <h2 id="helpT">How to play</h2>
     <p>Name today's footballer. You start with one obscure clue. Every wrong guess, or a tap on <b>Next clue</b>, reveals an easier one. You've got four clues in all.</p>
     <p>Surnames are fine, and so are small typos and missing accents.</p>
-    <p><b>No googling.</b> Once you kick off, leave the page (switch tab or app, lock your phone, take a call) and today's quiz is over: 0 points and no replay.</p>
+    <p><b>No googling.</b> Once you kick off, stay on the quiz. Quick breaks are fine: lock your phone, glance at a message or lose signal and you're OK if you're back within 30 seconds (up to 3 times per quiz). Away any longer and today's quiz is over: 0 points and no replay.</p>
     <h3>Rankings</h3>
     <ul class="ranks">
       <li><span>🏆</span><b>World Cup Winner</b><span>Clue 1</span></li>
@@ -349,17 +350,41 @@ function joinCard(then){
   $('#jskip').onclick=()=>{store.set('way-skipjoin',true);then()};
 }
 
-// ---------- anti-cheat: leave the page mid-quiz and today's quiz is over ----------
+// ---------- anti-cheat: no googling, but forgive short interruptions ----------
+// Leaving the screen starts a clock (saved, so it survives a refresh or the app being closed).
+// Back within AWAY_GRACE seconds: forgiven, up to AWAY_TRIPS times per quiz. Longer, or one trip
+// too many: caught. Losing signal never counts: nothing here looks at the network, and a refresh
+// is timed from when it was pressed, not from when a slow page finally loaded.
+const AWAY_GRACE=30, AWAY_TRIPS=3;
 function live(){ return !practice && state && state.status==='playing' && state.started && state.n===todayNum() }
 function caught(){
   if(!live()) return;
+  delete state.awayAt;
   state.status='caught'; state.solvedOn=0; save(); record();
-  lbSubmit(state); // best effort now (keepalive); renderResult retries when they come back
+  lbSubmit(state); // best effort now; renderResult retries when they come back
   render();
 }
-document.addEventListener('visibilitychange',()=>{ if(document.visibilityState==='hidden') caught() });
-window.addEventListener('pagehide',caught);
-window.addEventListener('blur',caught);
+function away(){
+  if(!live() || state.awayAt) return;
+  state.awayAt=Date.now(); save();
+}
+function back(since){
+  if(!state || !state.awayAt || document.visibilityState==='hidden') return;
+  if(!live()){ delete state.awayAt; save(); return; }
+  const secs=Math.max(0,((since||Date.now())-state.awayAt)/1000);
+  delete state.awayAt;
+  if(secs<2){ save(); return; } // a flicker (notification, control centre glance, quick refresh): free
+  state.trips=(state.trips||0)+1;
+  if(secs>AWAY_GRACE || state.trips>AWAY_TRIPS){ caught(); return; }
+  save();
+  const m=$('#msg'), left=AWAY_TRIPS-state.trips;
+  if(m){ m.textContent=`Welcome back. You were away ${Math.round(secs)}s, so that's fine. ${left?`${left} more short break${left>1?'s':''} allowed.`:'No more breaks today!'}`; m.className='msg note'; }
+}
+document.addEventListener('visibilitychange',()=>{ document.visibilityState==='hidden' ? away() : back() });
+window.addEventListener('pagehide',away);
+window.addEventListener('blur',away);
+['focus','pageshow'].forEach(ev=>window.addEventListener(ev,()=>back()));
+['pointerdown','keydown'].forEach(ev=>document.addEventListener(ev,()=>back(),true));
 
 // ---------- render ----------
 function esc(s){return s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -373,7 +398,7 @@ function render(flashNew){
     <section class="card">
       <h1 class="q-title">Who are ya?</h1>
       <p class="q-sub">Name today's footballer in as few clues as possible. Four clues, from obscure to easy.</p>
-      <div class="rule"><b>No googling</b>Once you kick off, stay on this page. Switch tab or app, lock your phone or take a call, and today's quiz is over: 0 points and no replay.</div>
+      <div class="rule"><b>No googling</b>Once you kick off, stay on the quiz. Quick breaks of up to 30 seconds are fine (3 per quiz), and losing signal never counts. Away any longer and today's quiz is over: 0 points and no replay.</div>
       <button class="btn primary" id="kick">Kick off</button>
     </section>`;
     $('#kick').onclick=()=>{ state.started=true; save(); render(); const g=$('#guess'); if(g) g.focus(); };
@@ -415,7 +440,7 @@ function advance(wrong){
   if(wrong){ $('#fieldWrap').classList.add('bad'); $('#guess').value=wrong; $('#clr').hidden=false; const m=$('#msg'); m.textContent='Bad luck, try again. Here\'s another clue.'; m.className='msg bad'; }
 }
 function shareText(){
-  if(state.status==='caught') return `WHO ARE YA? #${state.n} 🚨\nCaught googling!\nLeft the page mid-quiz. Stick to Sunday League!\n🟥🟥🟥🟥${SHARE_URL?'\n'+SHARE_URL:''}`;
+  if(state.status==='caught') return `WHO ARE YA? #${state.n} 🚨\nCaught googling!\nLeft the quiz too long or too often. Stick to Sunday League!\n🟥🟥🟥🟥${SHARE_URL?'\n'+SHARE_URL:''}`;
   const won=state.status==='won', k=won?state.solvedOn:0, r=RANKS[won?k-1:4];
   const sq=[1,2,3,4].map(i=> won ? (i<k?'🟥':i===k?'🟩':'⬜') : '🟥').join('');
   return `WHO ARE YA? #${state.n} ${r.em}\n${r.name}\n${won?`Got it on clue ${k} of 4`:'Didn\'t get it. Stick to Sunday League!'}\n${sq}${SHARE_URL?'\n'+SHARE_URL:''}`;
@@ -434,7 +459,7 @@ function statsHTML(){
 }
 function renderResult(p){
   const won=state.status==='won', k=won?state.solvedOn:0, ri=won?k-1:4, cheat=state.status==='caught';
-  const r=cheat?{em:'🚨',name:'Caught googling!',line:'You left the page mid-quiz. Stick to Sunday League.'}:RANKS[ri];
+  const r=cheat?{em:'🚨',name:'Caught googling!',line:'You left the quiz too long or too often. Stick to Sunday League.'}:RANKS[ri];
   const txt=shareText();
   $('#main').innerHTML = `
   <section class="card result">
@@ -503,6 +528,7 @@ setInterval(()=>{ tick(); if(!practice && state && todayNum()!==cur){ start(fals
 function start(isPractice,n){
   practice=!!isPractice; cur=todayNum();
   state=load(practice?n:cur); render();
+  if(state.awayAt) back(Math.round(performance.timeOrigin||Date.now()));
   window.scrollTo(0,0);
 }
 
