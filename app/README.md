@@ -24,7 +24,7 @@ away with no store update.
 - App id: `com.dekbrown.whoareya` (change in `capacitor.config.json` before the first upload if you want another)
 - Portrait only, yellow splash, icons in `ios/` and `android/` generated from `assets/`
 - `www/offline.html` shows if the phone has no signal
-- Anti-cheat: the app fires the same "left the screen" events as the browser, so leaving mid-quiz still fails the day.
+- Anti-cheat: the app fires the same "left the screen" events as the browser and loads the live site, so the rules (30-second grace, 3 breaks, signal drops never count) apply in the app with no store update.
 
 ### What you need
 

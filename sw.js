@@ -14,17 +14,15 @@ self.addEventListener('activate', e => {
     .then(() => self.clients.claim()));
 });
 
+// On a weak signal, don't leave the quiz hanging: if the network hasn't answered in
+// 4 seconds and we have a saved copy, use the saved copy (and keep fetching in the background).
 async function networkFirst(req, key) {
   const c = await caches.open(CACHE);
-  try {
-    const res = await fetch(req, { cache: 'no-store' });
-    if (res.ok) c.put(key || req, res.clone());
-    return res;
-  } catch (err) {
-    const hit = await c.match(key || req, { ignoreSearch: true });
-    if (hit) return hit;
-    throw err;
-  }
+  const net = fetch(req, { cache: 'no-store' }).then(res => { if (res.ok) c.put(key || req, res.clone()); return res; });
+  const hit = await c.match(key || req, { ignoreSearch: true });
+  if (!hit) return net;
+  const slow = new Promise(r => setTimeout(() => r(hit), 4000));
+  return Promise.race([net.catch(() => hit), slow]);
 }
 async function staleWhileRevalidate(req) {
   const c = await caches.open(CACHE);
